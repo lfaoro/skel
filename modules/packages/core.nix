@@ -48,6 +48,8 @@
     nixfmt # Nix formatter
     shellcheck # shell linter
 
+    cliamp # music
+
     nerd-fonts.hack # Hack Nerd Font
     nerd-fonts.fira-code # Fira Code Nerd Font
     noto-fonts-color-emoji # emoji font
