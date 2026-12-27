@@ -67,10 +67,6 @@ gui_enabled() { grep -q 'useGUI\s*=\s*true' config.nix 2>/dev/null; }
 if gui_enabled; then
   sudo mkdir -p /etc/brave/policies/managed
   sudo cp ./etc/chromium-policy.json /etc/brave/policies/managed/policy.json
-  if command -v gsettings &>/dev/null; then
-    gsettings set org.gnome.desktop.peripherals.keyboard repeat-interval 0
-    gsettings set org.gnome.desktop.peripherals.keyboard delay 0
-  fi
 fi
 
 if [[ ! -d '/nix' ]]; then

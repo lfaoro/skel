@@ -10,22 +10,8 @@ with lib.hm.gvariant;
       screenshot-window = [ "<Alt><Control>4" ];
     };
 
-    "apps/update-manager" = {
-      first-run = false;
-      launch-count = 16;
-      launch-time = mkInt64 1690540585;
-      show-details = true;
-      window-height = 400;
-      window-width = 593;
-    };
-
     "ca/desrt/dconf-editor" = {
-      saved-pathbar-path = "/org/gnome/desktop/background/primary-color";
-      saved-view = "/org/gnome/desktop/background/primary-color";
       show-warning = false;
-      window-height = 500;
-      window-is-maximized = false;
-      window-width = 540;
     };
 
     # update-notifier auto-opens update-manager every N days (checks
@@ -48,19 +34,12 @@ with lib.hm.gvariant;
       source-units = "degree";
       target-currency = "DZD";
       target-units = "radian";
-      window-position = mkTuple [
-        26
-        23
-      ];
       word-size = 64;
     };
 
     "org/gnome/desktop/background" = {
       color-shading-type = "vertical";
-      picture-opacity = 5;
       picture-options = "none";
-      picture-uri = "none";
-      picture-uri-dark = "none";
       primary-color = "#292C33";
       secondary-color = "#434854";
     };
@@ -77,6 +56,8 @@ with lib.hm.gvariant;
           "us"
         ])
       ];
+      # Caps→Ctrl inside GNOME sessions (the installer prompt's
+      # caps2ctrl.sh only covers TTY/X11 via /etc/default/keyboard).
       xkb-options = [ "ctrl:nocaps" ];
     };
 
@@ -93,10 +74,6 @@ with lib.hm.gvariant;
       gtk-theme = "Yaru-dark";
       icon-theme = "Yaru";
       show-battery-percentage = true;
-    };
-
-    "org/gnome/desktop/lockdown" = {
-      disable-lock-screen = false;
     };
 
     "org/gnome/desktop/peripherals/keyboard" = {
@@ -126,11 +103,6 @@ with lib.hm.gvariant;
 
     "org/gnome/desktop/search-providers" = {
       disable-external = true;
-      sort-order = [
-        "org.gnome.Contacts.desktop"
-        "org.gnome.Documents.desktop"
-        "org.gnome.Nautilus.desktop"
-      ];
     };
 
     "org/gnome/desktop/session" = {
@@ -152,11 +124,13 @@ with lib.hm.gvariant;
     "org/gnome/desktop/wm/preferences" = {
       button-layout = ":close";
       num-workspaces = 1;
-      theme = "Nordic";
     };
 
-    "org/gnome/gedit/preferences/editor" = {
-      scheme = "Yaru-dark";
+    # GNOME Shell's vendor override forces dynamic workspaces, which
+    # makes wm/preferences.num-workspaces a no-op. Static single
+    # workspace to match the cleared switch-to-workspace-* bindings.
+    "org/gnome/mutter" = {
+      dynamic-workspaces = false;
     };
 
     "org/gnome/settings-daemon/plugins/power" = {
@@ -180,10 +154,6 @@ with lib.hm.gvariant;
 
     "org/gnome/system/location" = {
       enabled = false;
-    };
-
-    "org/nemo/preferences" = {
-      show-location-entry = true;
     };
 
   };
