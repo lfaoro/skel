@@ -231,20 +231,29 @@ else
   skip "sysctl hardening already configured"
 fi
 
-# Disable core dumps through systemd-coredump rather than replacing the
-# kernel's core_pattern with a pipe to /bin/false.
+# ── Crash handling: local dumps, no online reporting ──────────────────────
+# Apport is purged above; install systemd-coredump so crash dumps stay on
+# this machine instead of being uploaded to an online service.
+if ! pkg_installed systemd-coredump; then
+  if ! sudo apt-get install -y systemd-coredump; then
+    warn "systemd-coredump could not be installed (is the universe repository enabled?)"
+  fi
+fi
+# Clear stale failed units left behind by the removed Apport service.
+sudo systemctl reset-failed 2>/dev/null || :
 if [[ -f /etc/systemd/coredump.conf ]]; then
   sudo install -d -m 755 /etc/systemd/coredump.conf.d
+  # Storage=external keeps dumps locally under /var/lib/systemd/coredump.
   coredump_conf='[Coredump]
-Storage=none
+Storage=external
 ProcessSizeMax=0'
   if write_root_file /etc/systemd/coredump.conf.d/99-privacy.conf "$coredump_conf"; then
-    ok "coredumps disabled via systemd-coredump"
+    ok "coredumps stored locally via systemd-coredump"
   else
-    skip "coredumps already disabled via systemd-coredump"
+    skip "coredumps already configured for local storage"
   fi
 else
-  skip "systemd-coredump not installed"
+  warn "systemd-coredump installed but /etc/systemd/coredump.conf is missing"
 fi
 
 # ── Disable broadcast services ───────────────────────────────────────────

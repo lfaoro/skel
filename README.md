@@ -78,7 +78,7 @@ note todo   # todo list
 ## Security Hardening
 
 - `hooks/pre-commit` scans staged blobs; `hooks/pre-push` scans every commit being pushed (including new branches and secrets removed before push). Run `bash tests/security-regression.sh` for the isolated regression suite.
-- `bin/privacy.sh` applies optional Ubuntu privacy tweaks with sudo. It leaves the machine ID, hostname, and automatic security updates alone, and uses drop-ins under `*.conf.d/` for resolved/timesyncd/coredump.
+- `bin/privacy.sh` applies optional Ubuntu privacy tweaks with sudo. It leaves the machine ID, hostname, and automatic security updates alone, uses drop-ins under `*.conf.d/` for resolved/timesyncd/coredump, and stores crash dumps locally via `systemd-coredump` (no online reporting).
 - `bin/encrypto.sh` uses `age` with an interactively prompted passphrase. Source it to get `encrypt`/`decrypt`; passwords are never passed via argv. Legacy `.enc` files can still be decrypted (prompted) but are unauthenticated.
 - Optional browser hardening lives in `modules/brave.nix` and `modules/librewolf.nix`; neither is imported by default.
 
