@@ -1,5 +1,5 @@
 # Generated via dconf2nix: https://github.com/gvolpe/dconf2nix
-{ lib, ... }:
+{ config, lib, ... }:
 
 with lib.hm.gvariant;
 
@@ -39,7 +39,9 @@ with lib.hm.gvariant;
 
     "org/gnome/desktop/background" = {
       color-shading-type = "vertical";
-      picture-options = "none";
+      picture-options = "zoom";
+      picture-uri = "file://${config.home.homeDirectory}/skel/dotfiles/backgrounds/dusk.svg";
+      picture-uri-dark = "file://${config.home.homeDirectory}/skel/dotfiles/backgrounds/dusk.svg";
       primary-color = "#292C33";
       secondary-color = "#434854";
     };
