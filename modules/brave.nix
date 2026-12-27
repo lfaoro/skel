@@ -22,7 +22,7 @@ let
 in
 {
   programs.brave = {
-    enable = true;
+    enable = false;
 
     package =
       if useGUI then

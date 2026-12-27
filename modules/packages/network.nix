@@ -24,7 +24,6 @@ in
         nethogs # per-process network monitor
         crunch # wordlist generator
         ipcalc # IP calculator
-        inetutils # network utilities (telnet, ftp)
         nettools # net-tools (ifconfig, netstat)
       ]
     else

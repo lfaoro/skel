@@ -104,7 +104,7 @@ in
 
         nix-info # Nix info tool
         nix-tree # Nix dependency browser
-        nix-du # Nix store disk usage
+        # nix-du # Nix store disk usage
         nix-diff # diff Nix closures
         nix-output-monitor # pretty Nix build output
         nurl # generate Nix fetch expressions
