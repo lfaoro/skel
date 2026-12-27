@@ -23,7 +23,7 @@ Install miscellaneous CLI tools (jump, lynx, etc.)? [y/N]:
 Remap Caps Lock to Ctrl? [y/N]:
 ```
 
-All defaults are conservative (off). You can re-run or edit `config.nix` anytime later. Noninteractive runs (e.g. piped) silently default to all-off. When GUI is enabled, install also registers the nixGL channel and applies the Brave browser policy.
+All defaults are conservative (off). You can re-run or edit `config.nix` anytime later. Noninteractive runs (e.g. piped) silently default to all-off. When GUI is enabled, the installer also installs Alacritty and Ghostty from Ubuntu's native repositories (using the host graphics stack without nixGL), registers the nixGL channel, and applies the Brave browser policy.
 
 ## What's Configured
 
@@ -47,7 +47,7 @@ Edit `config.nix` (gitignored) before applying:
   homedir      = "/home/user";
   useDevTools  = true;  # Go, Rust, Zig, Node, LSPs
   useDconf     = true;  # GNOME dconf settings
-  useGUI         = true;  # GUI apps (KeePassXC, Telegram, Brave, etc.)
+  useGUI         = true;  # GUI apps + native Alacritty/Ghostty
   useNetworkTools = false; # nmap, tshark, etc.
   useMisc        = false; # jump, lynx, etc.
 

@@ -70,6 +70,13 @@ fi
 gui_enabled() { grep -q 'useGUI\s*=\s*true' config.nix 2>/dev/null; }
 
 if gui_enabled; then
+  # Native Ubuntu packages use the host graphics stack directly, avoiding
+  # nixGL wrappers for GPU-accelerated terminals.
+  sudo apt-get install -y software-properties-common
+  sudo add-apt-repository -y -n universe
+  sudo apt-get update
+  sudo apt-get install -y alacritty ghostty
+
   sudo mkdir -p /etc/brave/policies/managed
   sudo cp ./etc/chromium-policy.json /etc/brave/policies/managed/policy.json
 fi
