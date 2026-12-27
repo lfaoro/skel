@@ -2,7 +2,7 @@
 # shellcheck shell=bash
 set -eo pipefail
 
-trap 'echo "!! bin/install.sh failed at line $LINENO — fix and re-run (it is idempotent)" >&2' ERR
+trap 'echo "!! bin/install.sh failed at line $LINENO (exit $?) — fix and re-run (it is idempotent)" >&2' ERR
 
 yes_no() { [[ "${1,,}" == y || "${1,,}" == yes ]]; }
 
@@ -82,6 +82,8 @@ fi
 userns_ok=true
 unshare -Ur true 2>/dev/null || userns_ok=false
 
+nix_daemon_installed() { [[ -e /nix/var/nix/daemon-socket ]]; }
+
 install_nix() {
   local installer
   installer=$(mktemp)
@@ -90,7 +92,8 @@ install_nix() {
   rm -f "$installer"
 }
 
-if [[ ! -d /nix ]]; then
+# an empty /nix (e.g. created by an aborted earlier run) counts as absent
+if [[ ! -d /nix || -z "$(ls -A /nix 2>/dev/null)" ]]; then
   if $userns_ok; then
     sudo install -d -m755 -o "$(id -u)" -g "$(id -g)" /nix
     install_nix --no-daemon --no-channel-add
@@ -99,22 +102,41 @@ if [[ ! -d /nix ]]; then
     echo "    installing Nix multi-user (root daemon does the building)"
     install_nix --daemon --yes --no-channel-add
   fi
+elif ! $userns_ok && ! nix_daemon_installed; then
+  # single-user install from an earlier run: its build sandbox needs the very
+  # user namespaces this system blocks, so Nix cannot build anything here
+  echo "==> found a single-user Nix install, but this system blocks the user"
+  echo "    namespaces its build sandbox needs — Nix can't build on this box."
+  convert=""
+  if [[ -t 0 ]]; then
+    read -r -p "Reinstall Nix multi-user (removes /nix and ~/.nix-*)? [Y/n]: " convert || true
+  fi
+  if [[ "${convert,,}" == n* ]]; then
+    echo "Aborted — re-run and accept the reinstall to continue." >&2
+    exit 1
+  fi
+  sudo rm -rf /nix "$HOME/.nix-profile" "$HOME/.nix-defexpr" "$HOME/.nix-channels" "${XDG_STATE_HOME:-$HOME/.local/state}/nix"
+  install_nix --daemon --yes --no-channel-add
 fi
 
-if ! $userns_ok; then
+if nix_daemon_installed; then
   # the daemon only honours substituters (go-overlay's Cachix) from trusted users
-  if ! sudo grep -q '^trusted-users' /etc/nix/nix.conf 2>/dev/null; then
+  if ! sudo grep -q "^trusted-users.*\\b$USER\\b" /etc/nix/nix.conf 2>/dev/null; then
+    sudo mkdir -p /etc/nix
     echo "trusted-users = root $USER" | sudo tee -a /etc/nix/nix.conf >/dev/null
   fi
 fi
 
-# make nix usable in this shell — also on re-runs where /nix already exists
-if [[ -r "$HOME/.nix-profile/etc/profile.d/nix.sh" ]]; then
-  # shellcheck disable=SC1091
-  . "$HOME/.nix-profile/etc/profile.d/nix.sh"
-fi
+# make nix usable in this shell — also on re-runs and after a multi-user install
+for nix_sh in "$HOME/.nix-profile/etc/profile.d/nix.sh" \
+  /nix/var/nix/profiles/default/etc/profile.d/nix.sh; do
+  if [[ -r "$nix_sh" ]]; then
+    # shellcheck disable=SC1090,SC1091
+    . "$nix_sh"
+  fi
+done
 command -v nix-channel &>/dev/null || {
-  echo "nix-channel not on PATH — start a fresh shell (or source ~/.nix-profile/etc/profile.d/nix.sh) and re-run bin/install.sh" >&2
+  echo "nix-channel not on PATH — open a fresh shell and re-run bin/install.sh" >&2
   exit 1
 }
 
