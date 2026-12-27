@@ -70,7 +70,7 @@ home-manager switch     # apply
 ```bash
 hm          # home-manager (aliased: unsets __HM_SESS_VARS_SOURCED first)
 upgrade     # full update: snap + apt + nix-channel + home-manager switch
-clean       # journals, apt cache, nix store gc
+clean       # journals, apt cache, nix generations older than 30d, disabled snaps
 note        # take a note
 note todo   # todo list
 ```
