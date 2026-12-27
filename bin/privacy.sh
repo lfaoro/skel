@@ -1,171 +1,295 @@
 #!/usr/bin/env bash
+# Ubuntu privacy/hardening tweaks. Idempotent; requires sudo.
+#
+# Security updates are deliberately left enabled: apt-daily timers and
+# unattended-upgrades are part of the security baseline.
+
 set -euo pipefail
 
 GREEN='\033[0;32m'
-YELLOW='\033[0;33m'
+YELLOW='\033[1;33m'
+RED='\033[0;31m'
 NC='\033[0m'
 
-ok()  { echo -e "${GREEN}[ OK ]${NC} $*"; }
-skip(){ echo -e "${YELLOW}[SKIP]${NC} $*"; }
+ok()   { echo -e "${GREEN}[ OK ]${NC} $*"; }
+skip() { echo -e "${YELLOW}[SKIP]${NC} $*"; }
+warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
+fail() { echo -e "${RED}[FAIL]${NC} $*" >&2; }
 
-echo 'b08dfa6083e7567a1921a715000001fb' | sudo tee /etc/machine-id >/dev/null
-ok "/etc/machine-id set (shared anonymous value)"
+sudo -v || { fail "sudo is required"; exit 1; }
 
+# write_root_file <path> <content>
+# Returns 0 when the file changed, 1 when it was already current.
+write_root_file() {
+  local dest="$1" content="$2"
+  if [[ -f "$dest" ]] && [[ "$(sudo cat "$dest" 2>/dev/null)" == "$content" ]]; then
+    return 1
+  fi
+  printf '%s\n' "$content" | sudo tee "$dest" >/dev/null
+}
+
+unit_exists() {
+  systemctl list-unit-files "$1" &>/dev/null
+}
+
+pkg_installed() {
+  local status
+  status=$(dpkg-query -W -f='${db:Status-Abbrev}' "$1" 2>/dev/null) || return 1
+  [[ "$status" == ii\ * ]]
+}
+
+purge_pkg() {
+  local pkg="$1"
+  if ! pkg_installed "$pkg"; then
+    skip "$pkg not installed"
+    return 0
+  fi
+  sudo apt-get purge -y -qq "$pkg"
+  if pkg_installed "$pkg"; then
+    warn "$pkg is still installed"
+  else
+    ok "$pkg purged"
+  fi
+}
+
+restart_and_check() {
+  local unit="$1" label="$2"
+  if sudo systemctl restart "$unit" && systemctl is-active --quiet "$unit"; then
+    ok "$label"
+  else
+    warn "$label (configuration written, but $unit is not active)"
+  fi
+}
+
+# disable_unit <unit> <label>: disable+stop a unit if present, then verify.
+disable_unit() {
+  local unit="$1" label="$2"
+  if ! unit_exists "$unit"; then
+    skip "$label not installed"
+    return 0
+  fi
+  if ! sudo systemctl disable --now "$unit" 2>/dev/null; then
+    warn "$label could not be disabled"
+    return 0
+  fi
+  if systemctl is-active --quiet "$unit"; then
+    warn "$label is still active"
+  else
+    ok "$label disabled"
+  fi
+}
+
+# ── NetworkManager: MAC randomization + no connectivity phone-home ────────
 if command -v NetworkManager &>/dev/null; then
-  sudo mkdir -p /etc/NetworkManager/conf.d
-  FILE="/etc/NetworkManager/conf.d/00-macrandomize.conf"
-  if ! test -f "$FILE"; then
-    cat <<EOF | sudo tee "$FILE" >/dev/null
-[device]
+  sudo install -d -m 755 /etc/NetworkManager/conf.d
+  nm_changed=0
+  nm_mac='[device]
 wifi.scan-rand-mac-address=yes
 [connection]
 wifi.cloned-mac-address=random
-ethernet.cloned-mac-address=random
-EOF
-    sudo systemctl restart NetworkManager
-    ok "NetworkManager: MAC randomization"
+ethernet.cloned-mac-address=random'
+  if write_root_file /etc/NetworkManager/conf.d/00-macrandomize.conf "$nm_mac"; then
+    nm_changed=1
+  fi
+  nm_connectivity='[connectivity]
+enabled=false'
+  if write_root_file /etc/NetworkManager/conf.d/20-connectivity-ubuntu.conf "$nm_connectivity"; then
+    nm_changed=1
+  fi
+  if (( nm_changed )); then
+    restart_and_check NetworkManager.service \
+      "NetworkManager: MAC randomization + connectivity check disabled"
   else
-    skip "NetworkManager: MAC randomization already set"
+    skip "NetworkManager: already configured"
   fi
 else
   skip "NetworkManager not installed"
 fi
 
-sudo hostnamectl hostname "localhost"
-ok "hostname set to localhost"
+# A shared hostname is not a privacy control; leave the host's name alone.
 
-sudo sed -i 's/UMASK 022/UMASK 077/g' /etc/login.defs
-ok "login umask: 022 → 077"
-
-sudo chmod 755 /etc/apt/sources.list.d
-ok "/etc/apt/sources.list.d permissions"
-
-if [[ -f /etc/systemd/resolved.conf ]]; then
-  dnsSec=$(grep -c '^DNSSEC=' /etc/systemd/resolved.conf || true)
-  llmnr=$(grep -c '^LLMNR=no' /etc/systemd/resolved.conf || true)
-  if [[ "$dnsSec" -eq 0 ]] || [[ "$llmnr" -eq 0 ]]; then
-    [[ "$dnsSec" -eq 0 ]] && echo 'DNSSEC=allow-downgrade' | sudo tee -a /etc/systemd/resolved.conf >/dev/null
-    [[ "$llmnr" -eq 0 ]] && echo 'LLMNR=no' | sudo tee -a /etc/systemd/resolved.conf >/dev/null
-    sudo systemctl restart systemd-resolved || :
-    ok "resolved.conf: DNSSEC enabled, LLMNR disabled"
+# ── Login umask ───────────────────────────────────────────────────────────
+if grep -qE '^UMASK[[:space:]]+077([[:space:]]|$)' /etc/login.defs; then
+  skip "login umask already 077"
+elif grep -qE '^UMASK[[:space:]]+022([[:space:]]|$)' /etc/login.defs; then
+  sudo sed -i -E 's/^UMASK[[:space:]]+022([[:space:]]|$)/UMASK 077\1/' /etc/login.defs
+  if grep -qE '^UMASK[[:space:]]+077([[:space:]]|$)' /etc/login.defs; then
+    ok "login umask: 022 → 077"
   else
-    skip "resolved.conf: already configured"
+    warn "login umask: sed ran but 077 is not active"
   fi
 else
-  skip "/etc/systemd/resolved.conf not found"
+  skip "login umask is not 022; leaving /etc/login.defs unchanged"
 fi
 
-# ── Telemetry & phoning home ──────────────────────────────────────────
-ok "kerneloops disabled"
-sudo systemctl disable --now kerneloops || :
-
-sudo apt purge -y -qq apport
-ok "apport purged"
-
-sudo apt purge -y -qq ubuntu-report
-ok "ubuntu-report purged"
-
-sudo apt purge -y -qq whoopsie
-ok "whoopsie purged"
-
-sudo apt purge -y -qq zeitgeist-core zeitgeist-datahub
-ok "zeitgeist purged"
-
-sudo apt purge -y -qq ubuntu-advantage-tools
-ok "ubuntu-advantage-tools purged"
-
-sudo apt purge -y -qq network-manager-config-connectivity-ubuntu
-ok "network-manager-config-connectivity-ubuntu purged"
-
-if command -v NetworkManager &>/dev/null; then
-  sudo touch /etc/NetworkManager/conf.d/20-connectivity-ubuntu.conf
-  ok "NetworkManager: connectivity check disabled"
+if [[ -d /etc/apt/sources.list.d ]]; then
+  sudo chmod 755 /etc/apt/sources.list.d
+  if [[ "$(stat -c '%a' /etc/apt/sources.list.d)" == 755 ]]; then
+    ok "/etc/apt/sources.list.d permissions"
+  else
+    warn "/etc/apt/sources.list.d permissions could not be set"
+  fi
 fi
+
+# ── systemd-resolved: DNSSEC + no LLMNR ──────────────────────────────────
+if [[ -f /etc/systemd/resolved.conf ]] && unit_exists systemd-resolved.service; then
+  sudo install -d -m 755 /etc/systemd/resolved.conf.d
+  resolved_conf='[Resolve]
+DNSSEC=allow-downgrade
+LLMNR=no'
+  if write_root_file /etc/systemd/resolved.conf.d/99-privacy.conf "$resolved_conf"; then
+    restart_and_check systemd-resolved.service "resolved: DNSSEC=allow-downgrade, LLMNR=no"
+  else
+    skip "resolved: already configured"
+  fi
+else
+  skip "systemd-resolved not installed"
+fi
+
+# ── Telemetry & phoning home ─────────────────────────────────────────────
+disable_unit kerneloops.service "kerneloops"
+
+purge_pkg apport
+purge_pkg ubuntu-report
+purge_pkg whoopsie
+purge_pkg zeitgeist-core
+purge_pkg zeitgeist-datahub
+purge_pkg ubuntu-advantage-tools
+purge_pkg network-manager-config-connectivity-ubuntu
+
 if [[ -f /etc/default/motd-news ]]; then
-  sudo sed -i 's/ENABLED=1/ENABLED=0/' /etc/default/motd-news
-  ok "motd-news disabled"
+  if grep -q '^ENABLED=0' /etc/default/motd-news; then
+    skip "motd-news already disabled"
+  else
+    sudo sed -i 's/^ENABLED=1/ENABLED=0/' /etc/default/motd-news
+    if grep -q '^ENABLED=0' /etc/default/motd-news; then
+      ok "motd-news disabled"
+    else
+      warn "motd-news could not be disabled"
+    fi
+  fi
 else
   skip "/etc/default/motd-news not found"
 fi
 
-# ── GNOME location tracking ───────────────────────────────────────────
-if systemctl list-unit-files geoclue.service &>/dev/null; then
-  sudo systemctl disable geoclue
-  sudo systemctl mask geoclue
-  sudo systemctl status geoclue || :
-  ok "geoclue disabled + masked"
+# ── GNOME location tracking ──────────────────────────────────────────────
+if unit_exists geoclue.service; then
+  sudo systemctl disable --now geoclue.service 2>/dev/null || :
+  sudo systemctl mask geoclue.service 2>/dev/null || :
+  if systemctl is-active --quiet geoclue.service; then
+    warn "geoclue is still active"
+  else
+    ok "geoclue disabled + masked"
+  fi
 else
   skip "geoclue not installed"
 fi
 
-# ── NTP ────────────────────────────────────────────────────────────────
-if [[ -f /etc/systemd/timesyncd.conf ]]; then
-  ntpSec=$(grep -c '^NTP=' /etc/systemd/timesyncd.conf || true)
-  if [[ "$ntpSec" -eq 0 ]]; then
-    cat <<EOF | sudo tee -a /etc/systemd/timesyncd.conf >/dev/null
-[Time]
+# ── NTP ──────────────────────────────────────────────────────────────────
+if [[ -f /etc/systemd/timesyncd.conf ]] && unit_exists systemd-timesyncd.service; then
+  sudo install -d -m 755 /etc/systemd/timesyncd.conf.d
+  ntp_conf='[Time]
 NTP=0.europe.pool.ntp.org
-FallbackNTP=3.europe.pool.ntp.org
-EOF
-    sudo systemctl restart systemd-timesyncd
-    ok "timesyncd: NTP configured"
+FallbackNTP=3.europe.pool.ntp.org'
+  if write_root_file /etc/systemd/timesyncd.conf.d/99-privacy.conf "$ntp_conf"; then
+    restart_and_check systemd-timesyncd.service "timesyncd: NTP configured"
   else
     skip "timesyncd: NTP already configured"
   fi
 else
-  skip "/etc/systemd/timesyncd.conf not found"
+  skip "systemd-timesyncd not installed"
 fi
 
-# ── Sysctl hardening ───────────────────────────────────────────────────
-sudo tee /etc/sysctl.d/99-privacy.conf >/dev/null <<EOF
-net.ipv6.conf.all.use_tempaddr=2
-net.ipv4.conf.all.accept_redirects=0
+# ── Sysctl hardening ─────────────────────────────────────────────────────
+sysctl_conf='net.ipv4.conf.all.accept_redirects=0
+net.ipv4.conf.default.accept_redirects=0
 net.ipv4.conf.all.send_redirects=0
+net.ipv4.conf.default.send_redirects=0
 net.ipv4.conf.all.rp_filter=1
+net.ipv4.conf.default.rp_filter=1
 net.ipv4.conf.all.log_martians=1
+net.ipv4.conf.default.log_martians=1
 net.ipv4.conf.all.accept_source_route=0
+net.ipv4.conf.default.accept_source_route=0
+net.ipv6.conf.all.accept_redirects=0
+net.ipv6.conf.default.accept_redirects=0
+net.ipv6.conf.all.accept_source_route=0
+net.ipv6.conf.default.accept_source_route=0
+net.ipv6.conf.all.use_tempaddr=2
+net.ipv6.conf.default.use_tempaddr=2
 net.ipv4.tcp_syncookies=1
 kernel.kptr_restrict=2
 kernel.dmesg_restrict=1
-kernel.core_pattern=|/bin/false
-fs.suid_dumpable=0
-EOF
-sudo sysctl -p /etc/sysctl.d/99-privacy.conf
-ok "sysctl hardening applied (11 params)"
+fs.suid_dumpable=0'
+if write_root_file /etc/sysctl.d/99-privacy.conf "$sysctl_conf"; then
+  if sudo sysctl -p /etc/sysctl.d/99-privacy.conf >/dev/null; then
+    ok "sysctl hardening applied"
+  else
+    warn "sysctl settings written but some could not be applied"
+  fi
+else
+  skip "sysctl hardening already configured"
+fi
 
-# ── Disable broadcast services ─────────────────────────────────────────
+# Disable core dumps through systemd-coredump rather than replacing the
+# kernel's core_pattern with a pipe to /bin/false.
+if [[ -f /etc/systemd/coredump.conf ]]; then
+  sudo install -d -m 755 /etc/systemd/coredump.conf.d
+  coredump_conf='[Coredump]
+Storage=none
+ProcessSizeMax=0'
+  if write_root_file /etc/systemd/coredump.conf.d/99-privacy.conf "$coredump_conf"; then
+    ok "coredumps disabled via systemd-coredump"
+  else
+    skip "coredumps already disabled via systemd-coredump"
+  fi
+else
+  skip "systemd-coredump not installed"
+fi
+
+# ── Disable broadcast services ───────────────────────────────────────────
 if [[ -f /etc/avahi/avahi-daemon.conf ]]; then
-  if grep -q '^disable-publishing=yes' /etc/avahi/avahi-daemon.conf; then
+  if grep -qE '^disable-publishing=yes' /etc/avahi/avahi-daemon.conf; then
     skip "avahi: mDNS publishing already disabled"
   else
-    if grep -q '^#\?disable-publishing=' /etc/avahi/avahi-daemon.conf; then
-      sudo sed -i 's/^#\?disable-publishing=.*/disable-publishing=yes/' /etc/avahi/avahi-daemon.conf
+    if grep -qE '^#?disable-publishing=' /etc/avahi/avahi-daemon.conf; then
+      sudo sed -i -E 's/^#?disable-publishing=.*/disable-publishing=yes/' /etc/avahi/avahi-daemon.conf
     elif grep -q '^\[server\]' /etc/avahi/avahi-daemon.conf; then
       sudo sed -i '/^\[server\]/a disable-publishing=yes' /etc/avahi/avahi-daemon.conf
     else
-      echo 'disable-publishing=yes' | sudo tee -a /etc/avahi/avahi-daemon.conf >/dev/null
+      printf '[server]\ndisable-publishing=yes\n' | sudo tee -a /etc/avahi/avahi-daemon.conf >/dev/null
     fi
-    sudo systemctl restart avahi-daemon || :
-    ok "avahi: mDNS publishing disabled (browsing still enabled)"
+    if grep -qE '^disable-publishing=yes' /etc/avahi/avahi-daemon.conf; then
+      if unit_exists avahi-daemon.service; then
+        restart_and_check avahi-daemon.service \
+          "avahi: mDNS publishing disabled (browsing still enabled)"
+      else
+        ok "avahi: mDNS publishing disabled (browsing still enabled)"
+      fi
+    else
+      warn "avahi: failed to set disable-publishing"
+    fi
   fi
 else
   skip "/etc/avahi/avahi-daemon.conf not found"
 fi
-ok "cups-browsed disabled"
-sudo systemctl disable --now cups-browsed || :
 
-# ── Bluetooth ─────────────────────────────────────────────────────────
+disable_unit cups-browsed.service "cups-browsed"
+
+# ── Bluetooth ────────────────────────────────────────────────────────────
 if [[ -f /etc/bluetooth/main.conf ]]; then
-  if grep -q 'AutoEnable=true' /etc/bluetooth/main.conf; then
-    sudo sed -i 's/AutoEnable=true/AutoEnable=false/' /etc/bluetooth/main.conf
-    ok "Bluetooth: AutoEnable off"
-  else
+  if grep -qE '^AutoEnable=false' /etc/bluetooth/main.conf; then
     skip "Bluetooth: AutoEnable already off"
+  elif grep -qE '^#?AutoEnable=' /etc/bluetooth/main.conf; then
+    sudo sed -i -E 's/^#?AutoEnable=.*/AutoEnable=false/' /etc/bluetooth/main.conf
+    if grep -qE '^AutoEnable=false' /etc/bluetooth/main.conf; then
+      ok "Bluetooth: AutoEnable off"
+    else
+      warn "Bluetooth: AutoEnable could not be set"
+    fi
+  else
+    skip "Bluetooth: AutoEnable setting not found"
   fi
 else
   skip "Bluetooth not installed"
 fi
-
-# ── Disable unattended-upgrades timer ─────────────────────────────────
-ok "apt-daily timers disabled"
-sudo systemctl disable --now apt-daily.timer apt-daily-upgrade.timer || :

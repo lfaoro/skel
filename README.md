@@ -35,7 +35,7 @@ All defaults are conservative (off). You can re-run or edit `config.nix` anytime
 - **File manager**: yazi
 - **System**: systemd user services (cron jobs, mosh, syncthing)
 - **Fonts**: Hack Nerd Font, Fira Code Nerd Font, Noto Emoji
-- **Security**: pre-commit hooks scan for secrets, gocryptfs
+- **Security**: pre-commit/pre-push secret scanning, age encryption, gocryptfs
 
 ## Customization
 
@@ -75,8 +75,14 @@ note        # take a note
 note todo   # todo list
 ```
 
-## Adding Packages / Dotfiles
+## Security Hardening
 
+- `hooks/pre-commit` scans staged blobs; `hooks/pre-push` scans every commit being pushed (including new branches and secrets removed before push). Run `bash tests/security-regression.sh` for the isolated regression suite.
+- `bin/privacy.sh` applies optional Ubuntu privacy tweaks with sudo. It leaves the machine ID, hostname, and automatic security updates alone, and uses drop-ins under `*.conf.d/` for resolved/timesyncd/coredump.
+- `bin/encrypto.sh` uses `age` with an interactively prompted passphrase. Source it to get `encrypt`/`decrypt`; passwords are never passed via argv. Legacy `.enc` files can still be decrypted (prompted) but are unauthenticated.
+- Optional browser hardening lives in `modules/brave.nix` and `modules/librewolf.nix`; neither is imported by default.
+
+## Adding Packages / Dotfiles
 For new symlinked config directories, add an entry in `modules/dotfiles.nix`:
 
 ```nix

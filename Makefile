@@ -1,4 +1,4 @@
-.PHONY: help fmt lint check switch all install news clean fresh
+.PHONY: help fmt lint test check switch all install news clean fresh
 
 # Prefer locally installed tools, otherwise fall back to nix run (works in minimal envs)
 NIXFMT     := $(shell command -v nixfmt     2>/dev/null || echo 'nix run nixpkgs#nixfmt --')
@@ -10,7 +10,8 @@ help:
 	@echo ""
 	@echo "Targets:"
 	@echo "  make fmt      - format Nix files (nixfmt)"
-	@echo "  make lint     - lint shell scripts (shellcheck)"
+	@echo "  make lint     - lint shell scripts and hooks (shellcheck)"
+	@echo "  make test     - run security hook regression tests"
 	@echo "  make check    - dry-run home-manager (safe)"
 	@echo "  make switch   - apply configuration"
 	@echo "  make all      - fmt + lint + check   (run before committing)"
@@ -24,7 +25,10 @@ fmt:
 	$(NIXFMT) $$(find . -name '*.nix' -not -path './scratch/*' -not -path './tmp/*')
 
 lint:
-	$(SHELLCHECK) bin/*.sh shell/.aliasrc
+	$(SHELLCHECK) bin/*.sh hooks/*.sh hooks/pre-commit hooks/pre-push shell/.aliasrc tests/*.sh
+
+test:
+	bash tests/security-regression.sh
 
 check:
 	$(HM) switch -n
@@ -32,7 +36,7 @@ check:
 switch:
 	$(HM) switch
 
-all: fmt lint check
+all: fmt lint test check
 
 install:
 	./bin/install.sh

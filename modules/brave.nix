@@ -22,7 +22,8 @@ let
 in
 {
   programs.brave = {
-    enable = false;
+    # This module is opt-in via home.nix imports; importing it enables Brave.
+    enable = true;
 
     package =
       if useGUI then
@@ -72,7 +73,6 @@ in
       "--disable-brave-ads"
       "--disable-brave-news"
       "--disable-brave-talk"
-      "--disable-features=BraveLeo"
       "--disable-reading-from-canvas"
       "--disable-speech-api"
       "--force-webrtc-ip-handling-policy=disable-non-proxied-udp"
@@ -84,10 +84,10 @@ in
       "--no-referrers"
 
       # --- disable telemetry & experiments ---
+      # Keep component updates enabled: they carry security-sensitive fixes.
       "--disable-breakpad-crash-handler"
-      "--disable-component-update"
       "--disable-domain-reliability"
-      "--disable-features=OptimizationHints,OptimizationHintsFetching,OptimizationTargetPrediction,ChromeWhatsNewUI,InterestFeedContentSuggestions,SignedExchangeSubresourcePrefetch,MediaEngagementBypassAutoplayPolicies,PreloadMediaEngagementData,AutofillServerCommunication"
+      "--disable-features=BraveLeo,OptimizationHints,OptimizationHintsFetching,OptimizationTargetPrediction,ChromeWhatsNewUI,InterestFeedContentSuggestions,SignedExchangeSubresourcePrefetch,MediaEngagementBypassAutoplayPolicies,PreloadMediaEngagementData,AutofillServerCommunication"
       "--no-experiments"
       "--reset-variation-state"
 

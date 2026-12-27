@@ -49,13 +49,21 @@
       "font.name.serif.x-western" = "Hack Nerd Font";
 
       # Privacy and Security
-      "browser.safebrowsing.downloads.remote.block_potentially_unwanted" = false;
-      "browser.safebrowsing.downloads.remote.block_uncommon" = false;
-      "browser.safebrowsing.downloads.remote.enabled" = false;
+      # Keep Safe Browsing download checks enabled: they block malicious and
+      # unwanted downloads. Override individually only for a documented
+      # privacy/protection tradeoff.
+      "browser.safebrowsing.downloads.remote.block_potentially_unwanted" = true;
+      "browser.safebrowsing.downloads.remote.block_uncommon" = true;
+      "browser.safebrowsing.downloads.remote.enabled" = true;
       "browser.region.update.enabled" = false;
       "dom.forms.autocomplete.formautofill" = true;
       "dom.private-attribution.submission.enabled" = false;
-      "dom.security.https_only_mode_ever_enabled" = true;
+      # Real HTTPS-Only enforcement prefs; *_ever_enabled is state, not policy.
+      "dom.security.https_only_mode" = true;
+      "dom.security.https_only_mode_pbm" = true;
+      # Real GPC enforcement prefs; was_ever_enabled is only state.
+      "privacy.globalprivacycontrol.enabled" = true;
+      "privacy.globalprivacycontrol.functionality.enabled" = true;
       "network.captive-portal-service.enabled" = false;
       "network.connectivity-service.enabled" = false;
       "network.cookie.cookieBehavior.optInPartitioning" = true;
@@ -69,7 +77,6 @@
       "privacy.clearOnShutdown_v2.cache" = false;
       "privacy.clearOnShutdown_v2.cookiesAndStorage" = false;
       "privacy.fingerprintingProtection" = true;
-      "privacy.globalprivacycontrol.was_ever_enabled" = true;
       "privacy.history.custom" = true;
       "privacy.query_stripping.enabled" = true;
       "privacy.query_stripping.enabled.pbmode" = true;
