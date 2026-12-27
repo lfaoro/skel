@@ -9,6 +9,7 @@
 # Notes:
 # - Runs as a systemd *user* service.
 # - GUI is exposed only on 127.0.0.1:8384 (no password in this base config).
+# - Sync protocol listens on loopback only; no wildcard 0.0.0.0/[::] sockets.
 # - Logs go to a user-writable location (not /var/log, which would fail
 #   for a user service on most systems).
 
@@ -27,6 +28,18 @@
         password = "";
       };
       options = {
+        # Loopback-only sync listeners: no 0.0.0.0/[::] exposure on LAN/VPN
+        # interfaces. Remote peers cannot connect inbound to this host.
+        listenAddresses = [
+          "tcp://127.0.0.1:22000"
+          "quic://127.0.0.1:22000"
+          "tcp://[::1]:22000"
+          "quic://[::1]:22000"
+        ];
+        # Do not broadcast/announce on the LAN or ask the router to map
+        # ports that would only point at a loopback listener.
+        localAnnounceEnabled = false;
+        natEnabled = false;
         maxConcurrentDownloads = 20;
         maxConcurrentUploads = 10;
         urAccepted = -1;
