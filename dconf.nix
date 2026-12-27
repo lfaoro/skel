@@ -40,8 +40,8 @@ with lib.hm.gvariant;
     "org/gnome/desktop/background" = {
       color-shading-type = "vertical";
       picture-options = "zoom";
-      picture-uri = "file://${config.home.homeDirectory}/skel/dotfiles/backgrounds/dusk.svg";
-      picture-uri-dark = "file://${config.home.homeDirectory}/skel/dotfiles/backgrounds/dusk.svg";
+      picture-uri = "file://${config.home.homeDirectory}/skel/dotfiles/backgrounds/warrior.jpg";
+      picture-uri-dark = "file://${config.home.homeDirectory}/skel/dotfiles/backgrounds/warrior.jpg";
       primary-color = "#292C33";
       secondary-color = "#434854";
     };
