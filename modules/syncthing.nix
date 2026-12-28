@@ -9,7 +9,7 @@
 # Notes:
 # - Runs as a systemd *user* service.
 # - GUI is exposed only on 127.0.0.1:8384 (no password in this base config).
-# - Sync protocol listens on loopback only; no wildcard 0.0.0.0/[::] sockets.
+# - Sync protocol listens on all interfaces so remote peers can connect.
 # - Logs go to a user-writable location (not /var/log, which would fail
 #   for a user service on most systems).
 
@@ -28,18 +28,14 @@
         password = "";
       };
       options = {
-        # Loopback-only sync listeners: no 0.0.0.0/[::] exposure on LAN/VPN
-        # interfaces. Remote peers cannot connect inbound to this host.
+        # "default" expands to TCP/QUIC listeners on 0.0.0.0 and [::] port
+        # 22000, allowing remote peers to connect inbound.
         listenAddresses = [
-          "tcp://127.0.0.1:22000"
-          "quic://127.0.0.1:22000"
-          "tcp://[::1]:22000"
-          "quic://[::1]:22000"
+          "default"
         ];
-        # Do not broadcast/announce on the LAN or ask the router to map
-        # ports that would only point at a loopback listener.
-        localAnnounceEnabled = false;
-        natEnabled = false;
+        # Announce on the LAN and let Syncthing map ports on the router.
+        localAnnounceEnabled = true;
+        natEnabled = true;
         maxConcurrentDownloads = 20;
         maxConcurrentUploads = 10;
         urAccepted = -1;
