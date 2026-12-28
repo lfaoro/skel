@@ -1,6 +1,7 @@
 *.bak
 .stfolder
 config.nix
+omarchy/skel.tgz
 tmp/
 scratch/
 .avra/cron/
