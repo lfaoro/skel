@@ -107,6 +107,12 @@ in
 
     LANG = "en_US.UTF-8";
 
+    # GNOME Shell builds its environment from the systemd user manager, whose
+    # PATH has no ~/.nix-profile/bin: GLib then cannot resolve Exec=/TryExec=
+    # of nix GUI .desktop entries (Telegram has TryExec=Telegram) and hides
+    # them from the app grid. home.sessionPath only reaches shells.
+    PATH = "$HOME/.nix-profile/bin:$PATH";
+
     # Telemetry opt-outs (2026-09 audit):
     # - gh ≥ v2.91 sends pseudonymous usage telemetry to GitHub unless opted
     #   out (github.blog changelog 2026-04-22); env vars beat `gh config`.
