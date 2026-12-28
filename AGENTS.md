@@ -22,7 +22,7 @@ nix-locate <pkg-or-file>            # fast offline Nix package search (~40MB ind
 - `modules/` contains opt-in Home Manager modules (browsers, git, packages, dotfiles, etc.). Import them from `home.nix` when needed. See individual files for usage comments.
 - **`bin/encrypto.sh`** is dual-use (sourced or executed). When sourced, only `encrypt()` and `decrypt()` enter the shell environment. Never export `usage()` or `die()`. Encryption uses `age` with an interactively prompted passphrase; legacy `.enc` files are read-only and also prompt (never pass passwords via argv).
 - **Nix package installation** is done via `modules/packages/` (imported from home.nix) — never `nix-env -i` or `nix profile install`. Native Ubuntu packages that need host GPU drivers (Alacritty/Ghostty) are installed by `bin/install.sh` when `useGUI = true`
-- **`config.nix`** is gitignored per-user settings — do not commit, do not hardcode values
+- **`config.nix`** is gitignored per-user settings — do not commit, do not hardcode values (exception: git identity/signing defaults are baked into `modules/git.nix` and overridable from `config.nix`)
 - **Go comes from [go-overlay](https://github.com/purpleclay/go-overlay)** (`pkgs.go-bin.latestStable.withDefaultTools`), not nixpkgs' `go` — overlay + Cachix cache in `home.nix`, channel in `bin/install.sh`; remaining Go tools (`goimports`, `golines`, `gosec`, `garble`) via `bin/i-gotools.sh`; protobuf LSP is `buf lsp serve` (from `buf` in `modules/packages/dev.nix`)
 - **Tilish default** is `main-vertical` layout, `enforce` is `none`
 - **tmux prefix** is `M-;` (Alt+;), not C-b

@@ -4,7 +4,7 @@
 #   imports = [ ./modules/git.nix ];
 #
 # This includes:
-# - programs.git (user.name/email from config.nix, aliases, signing, etc.)
+# - programs.git (identity/signing defaults below, overridable from config.nix)
 # - programs.gh (GitHub CLI, telemetry disabled, git_protocol + aliases)
 # - xdg git/ignore (global excludesfile, kept in sync with core.excludesfile)
 
@@ -17,13 +17,19 @@
 
 let
   configOpt = import ../config.nix;
+
+  # Git identity and signing defaults — override per-machine in config.nix.
+  gitName = configOpt.gitName or "Leonardo Faoro";
+  gitEmail = configOpt.gitEmail or "me@leonardofaoro.com";
+  gitGpgKey = configOpt.gitGpgKey or "E07A93374443E5CB";
+  gitSignByDefault = configOpt.gitSignByDefault or false;
 in
 {
   programs.git = {
     enable = true;
     settings = {
-      user.name = configOpt.gitName;
-      user.email = configOpt.gitEmail;
+      user.name = gitName;
+      user.email = gitEmail;
 
       core.editor = "hx";
       # Points at the file deployed via xdg.configFile below.
@@ -42,10 +48,10 @@ in
       push.default = "simple";
     };
 
-    signing = lib.optionalAttrs (configOpt.gitGpgKey != "") {
+    signing = lib.optionalAttrs (gitGpgKey != "") {
       format = "openpgp";
-      key = configOpt.gitGpgKey;
-      signByDefault = configOpt.gitSignByDefault;
+      key = gitGpgKey;
+      signByDefault = gitSignByDefault;
     };
   };
 

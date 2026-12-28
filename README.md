@@ -51,6 +51,8 @@ Edit `config.nix` (gitignored) before applying:
   useNetworkTools = false; # nmap, tshark, etc.
   useMisc        = false; # jump, lynx, etc.
 
+  # Git identity — optional overrides; defaults live in modules/git.nix
+  # (Leonardo Faoro / me@leonardofaoro.com / E07A93374443E5CB, no signing)
   gitName          = "Your Name";
   gitEmail         = "you@example.com";
   gitGpgKey        = "";   # e.g. "ABCD1234..." or leave empty to disable
