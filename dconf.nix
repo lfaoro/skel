@@ -80,6 +80,7 @@ with lib.hm.gvariant;
 
     "org/gnome/desktop/peripherals/keyboard" = {
       delay = mkUint32 232;
+      repeat = true;
       repeat-interval = mkUint32 32;
     };
 
